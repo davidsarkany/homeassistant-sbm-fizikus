@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Install the dependencies
         run: uv sync --locked
       - name: Lint
@@ -39,7 +39,7 @@ jobs:
         home-assistant: [latest, minimum]
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Install the dependencies
         run: uv sync --locked
       - name: Install the minimum Home Assistant release
