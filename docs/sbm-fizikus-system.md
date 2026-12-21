@@ -29,7 +29,7 @@ Every call is a `PUT` to the endpoint with a JSON body:
 
 - The app adds `jwt_token` to the payload of every call after the login. There is no `Authorization` header.
 - An answer with a status that is not 2xx is an error; the app shows its text.
-- The login answer can carry an `error` field instead of a token.
+- A refused login has an `error` field instead of a token, see [`get_jw_token`](#get_jw_token).
 
 ## Login and tokens
 
@@ -37,7 +37,7 @@ Every call is a `PUT` to the endpoint with a JSON body:
 
 Payload: `username_or_email`, `pwhash` (the lowercase hex SHA-256 of the UTF-8 password; the app computes it in the browser), and optionally `login_level`.
 
-The answer is an object `{token, rights, expiration, refresh_token, refresh_token_expiration}`, or the same values as an array in that order. `token: null` means wrong credentials.
+The answer is an object with `token`, `rights`, `expiration`, `refresh_token` and `refresh_token_expiration`.
 
 A refused login, captured live on 2026-11-07, is not a 401 or 403 and has no `token`: SBM answers HTTP 500 with an `error` that names the reason.
 

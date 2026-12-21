@@ -210,7 +210,7 @@ Home Assistant builds the entity ID of a new entity from its name in the languag
 
 ## Switching from the MQTT bridge
 
-There is no migration code. The README explains the switch:
+There is no migration code, and the README does not cover the switch. The steps are:
 
 1. Stop the bridge, otherwise it publishes its retained discovery again.
 2. Delete the SBM Fizikus devices of the MQTT integration in Home Assistant.
