@@ -111,7 +111,7 @@ automation:
 
 - **Invalid username or password**: sign in to the SBM Fizikus app with the same username and password to check them.
 - **Entities are unavailable**: check in the SBM Fizikus app whether the system is online. The log of Home Assistant says when SBM could not be reached, and when SBM reports the thermostats as disconnected, and also when these problems end.
-- **Diagnostics**: on the page of the integration, the menu of the entry has **Download diagnostics**. It contains the latest answer of SBM, with the username and the password hash removed. The names of the apartment and the rooms, the measured values and the meter readings are included. Add it to bug reports, but look through it first, as everybody can see it on GitHub.
+- **Diagnostics**: on the page of the integration, the menu of the entry has **Download diagnostics**. It contains the latest answer of SBM and the cause of the last error, with the username and the password hash removed. The names of the apartment and the rooms, the measured values and the meter readings are included. Add it to bug reports, but look through it first, as everybody can see it on GitHub.
 - **Debug logs**: enable **Debug logging** on the page of the integration, or add this to `configuration.yaml`:
 
   ```yaml

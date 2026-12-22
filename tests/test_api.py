@@ -2,6 +2,7 @@
 
 import asyncio
 import dataclasses
+import json
 import logging
 from typing import Any
 
@@ -425,6 +426,25 @@ async def test_other_login_error_is_not_a_refusal(
     assert err.value.status == 500
 
 
+async def test_unknown_login_error_is_told_from_an_outage(
+    client: SbmClient, sbm: SbmStub, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The message says that SBM gave an error, but not its text."""
+    caplog.set_level(logging.DEBUG, logger="custom_components.sbm_fizikus")
+    sbm.queue(LOGIN, status=500, json_body={"error": f"{USERNAME} is locked"})
+
+    with pytest.raises(SbmApiError) as err:
+        await client.async_get_apartment_data(APARTMENT_ID)
+
+    assert str(err.value) == (
+        "SBM answered the login with status 500 (Internal Server Error) and an error "
+        "that the integration does not know; signing in to the SBM Fizikus app may "
+        "show the reason"
+    )
+    assert f"SBM call failed: {err.value}" in caplog.text
+    assert "is locked" not in caplog.text
+
+
 async def test_refusal_error_of_another_operation_is_not_a_refusal(
     client: SbmClient, sbm: SbmStub
 ) -> None:
@@ -790,10 +810,13 @@ async def test_pending_target_temperature(
         (60.0, 60),
         (59.4, 59),
         (59.5, 60),
+        # Not a humidity; SBM reports -1 for other values that it does not know.
+        (-1, None),
+        (101, None),
     ],
 )
 async def test_humidity_is_a_whole_number(
-    client: SbmClient, sbm: SbmStub, humidity: float, expected: int
+    client: SbmClient, sbm: SbmStub, humidity: float, expected: int | None
 ) -> None:
     """The thermostats measure whole percents, so the humidity stays an integer."""
     sbm.apartment_data["thermostats"][0]["measuredHumPerc"] = humidity
@@ -802,7 +825,7 @@ async def test_humidity_is_a_whole_number(
 
     value = data.thermostats[LIVING_ROOM_ID].humidity
     assert value == expected
-    assert type(value) is int
+    assert type(value) is type(expected)
 
 
 @pytest.mark.parametrize(
@@ -842,6 +865,28 @@ async def test_apartment_data_connection_ignores_the_relay_module(
 
     data = await client.async_get_apartment_data(APARTMENT_ID)
     assert not data.connected
+
+
+@pytest.mark.parametrize(
+    "value", [1e7, -1e28, 1e100, pytest.param(10**400, id="no-float")]
+)
+async def test_values_that_are_too_large_are_unknown(
+    client: SbmClient, sbm: SbmStub, value: float
+) -> None:
+    """A broken number does not fail the state of the other thermostats."""
+    keys = ("measuredTempDegC", "measuredHumPerc", "dewPointDegC")
+    sbm.apartment_data["thermostats"][0].update(dict.fromkeys(keys, value))
+    # As text: the encoder of the test client does not take integers of any size.
+    sbm.queue(DATA, text=json.dumps(sbm.apartment_data))
+
+    data = await client.async_get_apartment_data(APARTMENT_ID)
+
+    broken = data.thermostats[LIVING_ROOM_ID]
+    assert (broken.temperature, broken.humidity, broken.dew_point) == (None,) * 3
+    assert broken.target_temperature is not None
+    others = [t for t in data.thermostats.values() if t is not broken]
+    assert others
+    assert all(thermostat.temperature is not None for thermostat in others)
 
 
 async def test_thermostat_values_that_are_missing_or_invalid(

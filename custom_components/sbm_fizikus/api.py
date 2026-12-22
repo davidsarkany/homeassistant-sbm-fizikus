@@ -48,6 +48,9 @@ _ANSWERS_NOT_LOGGED: Final = frozenset(
 # credentials are wrong, as SBM also answers its own failures with status 500, and a
 # 401 or 403 of the login may come from the API gateway.
 _LOGIN_REFUSALS: Final = frozenset({"invalid password", "user not found"})
+# No value that the integration reads comes near this one. A larger number is broken
+# data, which rounding could not handle either, so it is unknown.
+_MAX_VALUE: Final = 1_000_000
 # What SBM reports for an outdoor value it does not know.
 _UNKNOWN_OUTDOOR_VALUE: Final = -1.0
 # What SBM reports for a value of a water channel that is not connected.
@@ -333,6 +336,18 @@ class SbmClient:
                 raise SbmAuthError(
                     f"SBM refused the login with status {err.status}: {err.sbm_error}"
                 ) from err
+            if err.sbm_error is not None:
+                # The answer has the form of a refusal, so it may be one that the
+                # integration does not know, like a locked account, or a failure of
+                # SBM. Its text stays out, as it may name the account.
+                raise SbmApiError(
+                    err.status,
+                    "SBM answered the login with status "
+                    f"{_describe_status(err.status)} and an error that the integration "
+                    "does not know; signing in to the SBM Fizikus app may show the "
+                    "reason",
+                    sbm_error=err.sbm_error,
+                ) from err
             raise
         if not isinstance(response, dict):
             raise SbmInvalidResponseError(
@@ -612,7 +627,7 @@ def _parse_thermostat(data: Mapping[str, Any]) -> SbmThermostat:
         name=_optional_text(data.get("name")),
         active=data.get("active") is True,
         temperature=_optional_float(data.get("measuredTempDegC")),
-        humidity=_optional_whole_number(data.get("measuredHumPerc")),
+        humidity=_optional_humidity(data.get("measuredHumPerc")),
         dew_point=_optional_tenths(data.get("dewPointDegC")),
         target_temperature=_target_temperature(data),
         child_lock=_child_lock(data),
@@ -677,20 +692,25 @@ def _optional_int(value: Any) -> int | None:
 
 
 def _optional_float(value: Any) -> float | None:
-    """Return a finite JSON number as a float, anything else as None."""
-    if _is_int(value) or isinstance(value, float):
-        number = float(value)
-        if math.isfinite(number):
-            return number
+    """Return a JSON number up to _MAX_VALUE as a float, anything else as None."""
+    # NaN fails the comparison too. It comes before float(), which raises an error for
+    # an integer that is too large.
+    if (_is_int(value) or isinstance(value, float)) and abs(value) <= _MAX_VALUE:
+        return float(value)
     return None
 
 
-def _optional_whole_number(value: Any) -> int | None:
-    """Return a finite JSON number rounded half up to an int, anything else as None."""
+def _optional_humidity(value: Any) -> int | None:
+    """Return a humidity rounded half up to a whole percent, otherwise None.
+
+    A number outside 0 to 100 is not a humidity, for example -1, which SBM reports
+    for other values that it does not know.
+    """
     number = _optional_float(value)
     if number is None:
         return None
-    return int(Decimal(str(number)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    humidity = int(Decimal(str(number)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    return humidity if 0 <= humidity <= 100 else None
 
 
 def _optional_tenths(value: Any) -> float | None:

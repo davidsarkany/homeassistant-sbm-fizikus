@@ -84,6 +84,8 @@ class SbmFizikusCoordinator(DataUpdateCoordinator[SbmApartmentData]):
         # one waits for the first and uses what it found.
         self._building_lookup_lock = asyncio.Lock()
         self._building_off = False
+        # When SBM last answered whether the building is switched off, for diagnostics.
+        self.building_checked: datetime | None = None
         # When to ask for the building again; None before the first time.
         self._building_check_due: datetime | None = None
 
@@ -156,6 +158,7 @@ class SbmFizikusCoordinator(DataUpdateCoordinator[SbmApartmentData]):
         self._building_check_due = (
             now + BUILDING_UPDATE_INTERVAL - BUILDING_UPDATE_TOLERANCE
         )
+        self.building_checked = now
         if building_off != self._building_off:
             LOGGER.info(
                 "SBM reports the system as switched %s for the whole building",
