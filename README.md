@@ -111,7 +111,7 @@ automation:
 
 - **Hibás felhasználónév vagy jelszó**: ellenőrzésként jelentkezz be ugyanazzal a felhasználónévvel és jelszóval az SBM Fizikus alkalmazásba.
 - **Az entitások nem elérhetők**: nézd meg az SBM Fizikus alkalmazásban, hogy a rendszer online-e. A Home Assistant naplója jelzi, ha az SBM nem volt elérhető, és ha az SBM a termosztátokat leválasztottnak jelenti, valamint azt is, amikor ezek a problémák megszűnnek.
-- **Diagnosztika**: az integráció oldalán a bejegyzés menüjében van a **Diagnosztika letöltése**. Az SBM legutóbbi válaszát tartalmazza, a felhasználónév és a jelszó hash-e nélkül. A lakás és a helyiségek neve, a mért értékek és a mérőállások viszont benne vannak. Csatold a hibajelentésekhez, de előtte nézd át, mert a GitHubon bárki láthatja.
+- **Diagnosztika**: az integráció oldalán a bejegyzés menüjében van a **Diagnosztika letöltése**. Az SBM legutóbbi válaszát és az utolsó hiba okát tartalmazza, a felhasználónév és a jelszó hash-e nélkül. A lakás és a helyiségek neve, a mért értékek és a mérőállások viszont benne vannak. Csatold a hibajelentésekhez, de előtte nézd át, mert a GitHubon bárki láthatja.
 - **Hibakeresési naplók**: kapcsold be a **Hibakeresési naplózás engedélyezése** opciót az integráció oldalán, vagy add hozzá ezt a `configuration.yaml` fájlhoz:
 
   ```yaml

@@ -8,6 +8,9 @@
 - Fixed: a firmware version that SBM does not report at a restart or reload no longer clears the known one.
 - Fixed: the check for a system switched off for the whole building runs every 10 minutes; it often slipped to 12.
 - Fixed: with both outdoor sensors enabled, the outdoor weather is fetched once at startup, not twice.
+- Fixed: a broken, far too large number from SBM shows as unknown, and no longer makes every thermostat unavailable. A humidity outside 0–100 %, for example -1 %, shows as unknown too.
+- The diagnostics show the last error, and when SBM last answered whether the system is switched off for the whole building.
+- When SBM answers the login with an error that the integration does not know, for example for a locked account, the message says so instead of looking like any other outage. The text of SBM stays out of the log.
 
 ## 1.0.1b1 (2026-12-22)
 
