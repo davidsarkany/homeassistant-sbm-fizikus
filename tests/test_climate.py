@@ -143,6 +143,27 @@ async def test_set_temperature(
     assert hass.states.get(LIVING_ROOM).attributes[ATTR_TEMPERATURE] == 21.9
 
 
+async def test_quick_changes_show_at_once(
+    hass: HomeAssistant, sbm: SbmStub, config_entry: MockConfigEntry
+) -> None:
+    """The refresh after the second change does not wait for a cooldown."""
+    await setup_integration(hass, config_entry)
+
+    for temperature in (21, 22):
+        sbm.apartment_data["thermostats"][0]["temperatureSetpointCommandDegC"] = (
+            temperature
+        )
+        await hass.services.async_call(
+            CLIMATE_DOMAIN,
+            SERVICE_SET_TEMPERATURE,
+            {ATTR_ENTITY_ID: LIVING_ROOM, ATTR_TEMPERATURE: temperature},
+            blocking=True,
+        )
+
+        state = hass.states.get(LIVING_ROOM)
+        assert state.attributes[ATTR_TEMPERATURE] == temperature
+
+
 async def test_set_temperature_with_the_current_hvac_mode(
     hass: HomeAssistant, sbm: SbmStub, config_entry: MockConfigEntry
 ) -> None:

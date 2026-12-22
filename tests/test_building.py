@@ -191,6 +191,34 @@ async def test_building_that_cannot_be_fetched_at_setup(
     assert hass.states.get(SYSTEM).state == STATE_UNAVAILABLE
 
 
+async def test_actions_do_not_repeat_a_failed_building_check(
+    hass: HomeAssistant,
+    sbm: SbmStub,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A building that does not answer must not hold up every action."""
+    sbm.queue(BUILDINGS, exc=TimeoutError())
+    await setup_integration(hass, config_entry)
+    assert sbm.operations.count(BUILDINGS) == 1
+
+    for _ in range(3):
+        await hass.services.async_call(
+            "climate",
+            "set_temperature",
+            {"entity_id": LIVING_ROOM, "temperature": 21},
+            blocking=True,
+        )
+
+    assert sbm.operations.count("get_apartment_data") == 4
+    assert sbm.operations.count(BUILDINGS) == 1
+
+    await wait(hass, freezer, 2)
+
+    assert sbm.operations.count(BUILDINGS) == 2
+    assert sbm.operations.count(BUILDING) == 1
+
+
 async def test_refused_login_while_checking_the_building(
     hass: HomeAssistant,
     sbm: SbmStub,

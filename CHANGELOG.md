@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: when changes follow each other quickly, for example two target temperatures or the System switch off and on, every new value shows at once. Until now the second one could take up to 10 seconds, or 2 minutes when SBM was slow, and toggling the switch meanwhile could send the wrong command.
+- Fixed: when SBM does not answer whether the system is switched off for the whole building, changes no longer wait for that check every time; it is tried again a minute later at the earliest.
+
 ## 1.0.0 (2026-11-14)
 
 - Fixed: a login answered with status 401 or 403 no longer asks for the password again. SBM refuses a wrong password or username only with status 500, so these come from elsewhere, for example the API gateway; the next poll retries instead.

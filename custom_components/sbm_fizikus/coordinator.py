@@ -75,7 +75,8 @@ class SbmFizikusCoordinator(DataUpdateCoordinator[SbmApartmentData]):
         # one waits for the first and uses what it found.
         self._building_lookup_lock = asyncio.Lock()
         self._building_off = False
-        self._building_checked: datetime | None = None
+        # When to ask for the building again; None before the first time.
+        self._building_check_due: datetime | None = None
 
     async def async_find_building_id(self, building_ids: Collection[int]) -> int:
         """Return the building, of the given ones, that the apartment is in.
@@ -111,13 +112,12 @@ class SbmFizikusCoordinator(DataUpdateCoordinator[SbmApartmentData]):
         Asked every BUILDING_UPDATE_INTERVAL; in between, the last known value.
         When it cannot be fetched, the last known value too, and the next poll asks
         again, so a failure does not hide a switched-off building for a whole
-        interval. A refused login still starts the reauthentication.
+        interval. For half a poll interval the refreshes after actions do not ask, so a
+        building that does not answer does not hold up every action. A refused login
+        still starts the reauthentication.
         """
         now = dt_util.utcnow()
-        if (
-            self._building_checked is not None
-            and now - self._building_checked < BUILDING_UPDATE_INTERVAL
-        ):
+        if self._building_check_due is not None and now < self._building_check_due:
             return self._building_off
         try:
             building_id = self._building_id
@@ -135,8 +135,11 @@ class SbmFizikusCoordinator(DataUpdateCoordinator[SbmApartmentData]):
             )
             # The building may be gone; the next poll looks it up and asks again.
             self._building_id = None
+            # Half an interval, so the next poll is surely past it. Counted from now,
+            # as the failure may have been a long timeout.
+            self._building_check_due = dt_util.utcnow() + UPDATE_INTERVAL / 2
             return self._building_off
-        self._building_checked = now
+        self._building_check_due = now + BUILDING_UPDATE_INTERVAL
         if building_off != self._building_off:
             LOGGER.info(
                 "SBM reports the system as switched %s for the whole building",
@@ -153,7 +156,9 @@ class SbmFizikusCoordinator(DataUpdateCoordinator[SbmApartmentData]):
         A refused login starts the reauthentication. Every failure is raised as a
         translated HomeAssistantError: `auth_failed`, or the given key with the
         cause in its `error` placeholder. SBM reports the new value right away as
-        pending, so the state is fetched at once, with no optimistic value.
+        pending, so the state is fetched at once, with no optimistic value. Not with
+        async_request_refresh: it delays a second refresh within 10 seconds, and drops
+        it when a poll is still running then, so the old state would stay.
         """
         try:
             await action
@@ -168,7 +173,7 @@ class SbmFizikusCoordinator(DataUpdateCoordinator[SbmApartmentData]):
                 translation_key=translation_key,
                 translation_placeholders={"error": str(err)},
             ) from err
-        await self.async_request_refresh()
+        await self.async_refresh()
 
     @override
     async def _async_update_data(self) -> SbmApartmentData:
