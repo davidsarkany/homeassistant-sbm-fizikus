@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1b2 (2026-12-22)
 
 - Fixed: when SBM is slow to answer whether the system is switched off for the whole building, a change and its new value wait for that check 5 seconds at most, not up to 30 seconds per request.
 - Fixed: when SBM stops accepting the login token before it expires, the integration logs in again. SBM answers such a token with status 500, which the integration took for an outage, so the entities could stay unavailable for up to a day.
