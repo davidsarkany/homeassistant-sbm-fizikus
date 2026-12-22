@@ -160,6 +160,23 @@ async def test_slow_outdoor_fetch_does_not_hold_up_the_setup(
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
+async def test_first_fetch_is_not_repeated_for_the_second_sensor(
+    hass: HomeAssistant,
+    sbm: SbmStub,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await setup_integration(hass, config_entry)
+
+    # Longer than the cooldown of async_request_refresh, shorter than the interval.
+    freezer.tick(timedelta(seconds=30))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert sbm.operations.count(BUILDINGS) == 2
+
+
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_readded_sensor_does_not_fetch_again(
     hass: HomeAssistant,
     sbm: SbmStub,

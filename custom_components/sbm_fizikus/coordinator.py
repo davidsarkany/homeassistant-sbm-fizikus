@@ -7,14 +7,23 @@ from datetime import datetime
 from typing import override
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import SbmApartmentData, SbmAuthError, SbmBuilding, SbmClient, SbmError
+from .api import (
+    SbmApartmentData,
+    SbmAuthError,
+    SbmBuilding,
+    SbmClient,
+    SbmConnectionError,
+    SbmError,
+)
 from .const import (
+    BUILDING_TIMEOUT,
     BUILDING_UPDATE_INTERVAL,
+    BUILDING_UPDATE_TOLERANCE,
     CONF_APARTMENT_ID,
     DOMAIN,
     LOGGER,
@@ -113,33 +122,40 @@ class SbmFizikusCoordinator(DataUpdateCoordinator[SbmApartmentData]):
         When it cannot be fetched, the last known value too, and the next poll asks
         again, so a failure does not hide a switched-off building for a whole
         interval. For half a poll interval the refreshes after actions do not ask, so a
-        building that does not answer does not hold up every action. A refused login
-        still starts the reauthentication.
+        building that does not answer does not hold up every action. After the first
+        refresh, which no action waits for, the check has BUILDING_TIMEOUT for all of
+        its requests. A refused login still starts the reauthentication.
         """
         now = dt_util.utcnow()
         if self._building_check_due is not None and now < self._building_check_due:
             return self._building_off
+        timeout = None if self.data is None else BUILDING_TIMEOUT.total_seconds()
         try:
-            building_id = self._building_id
-            if building_id is None:
-                buildings = await _async_fetch(self.client.async_get_buildings())
-                building_id = await self.async_find_building_id(
-                    [building.building_id for building in buildings]
+            async with asyncio.timeout(timeout):
+                building_id = self._building_id
+                if building_id is None:
+                    buildings = await _async_fetch(self.client.async_get_buildings())
+                    building_id = await self.async_find_building_id(
+                        [building.building_id for building in buildings]
+                    )
+                building_off = await _async_fetch(
+                    self.client.async_get_building_off(building_id)
                 )
-            building_off = await _async_fetch(
-                self.client.async_get_building_off(building_id)
-            )
-        except UpdateFailed as err:
+        except (TimeoutError, UpdateFailed) as err:
+            if isinstance(err, UpdateFailed):
+                # The building may be gone; the next poll looks it up and asks again.
+                self._building_id = None
             LOGGER.debug(
-                "Whether the building is switched off could not be fetched: %s", err
+                "Whether the building is switched off could not be fetched: %s",
+                str(err) or "SBM did not answer in time",
             )
-            # The building may be gone; the next poll looks it up and asks again.
-            self._building_id = None
             # Half an interval, so the next poll is surely past it. Counted from now,
             # as the failure may have been a long timeout.
             self._building_check_due = dt_util.utcnow() + UPDATE_INTERVAL / 2
             return self._building_off
-        self._building_check_due = now + BUILDING_UPDATE_INTERVAL
+        self._building_check_due = (
+            now + BUILDING_UPDATE_INTERVAL - BUILDING_UPDATE_TOLERANCE
+        )
         if building_off != self._building_off:
             LOGGER.info(
                 "SBM reports the system as switched %s for the whole building",
@@ -159,6 +175,9 @@ class SbmFizikusCoordinator(DataUpdateCoordinator[SbmApartmentData]):
         pending, so the state is fetched at once, with no optimistic value. Not with
         async_request_refresh: it delays a second refresh within 10 seconds, and drops
         it when a poll is still running then, so the old state would stay.
+
+        SBM may have taken an action whose answer was lost, so the state is fetched
+        after a connection error too, in the background: the error does not wait.
         """
         try:
             await action
@@ -168,6 +187,12 @@ class SbmFizikusCoordinator(DataUpdateCoordinator[SbmApartmentData]):
                 translation_domain=DOMAIN, translation_key="auth_failed"
             ) from err
         except SbmError as err:
+            if isinstance(err, SbmConnectionError):
+                self.config_entry.async_create_background_task(
+                    self.hass,
+                    self.async_refresh(),
+                    f"{DOMAIN} refresh after a lost answer",
+                )
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key=translation_key,
@@ -236,6 +261,23 @@ class SbmFizikusOutdoorCoordinator(DataUpdateCoordinator[SbmBuilding]):
         self.client = client
         # It knows the building of the apartment.
         self._apartment_coordinator = apartment_coordinator
+        self._first_refresh_started = False
+
+    @callback
+    def async_start_first_refresh(self) -> None:
+        """Fetch the outdoor weather when the first outdoor sensor is added.
+
+        The coordinator starts polling with its first listener, but only after the
+        update interval. The fetch runs in the background, so a slow SBM does not
+        hold up the setup of the entry. One fetch serves all sensors; when it fails,
+        the next poll tries again.
+        """
+        if self._first_refresh_started:
+            return
+        self._first_refresh_started = True
+        self.config_entry.async_create_background_task(
+            self.hass, self.async_refresh(), f"{DOMAIN} first outdoor refresh"
+        )
 
     @override
     async def _async_update_data(self) -> SbmBuilding:

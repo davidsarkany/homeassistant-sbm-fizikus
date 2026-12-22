@@ -307,6 +307,75 @@ async def test_server_error_is_not_retried(client: SbmClient, sbm: SbmStub) -> N
     assert sbm.operations == [LOGIN, DATA]
 
 
+async def test_token_rejected_with_status_500(
+    client: SbmClient, sbm: SbmStub, freezer: FrozenDateTimeFactory
+) -> None:
+    """SBM answers a made-up token with status 500 (live capture, 2026-12-22)."""
+    sbm.queue(LOGIN, json_body=token("revoked"))
+    sbm.queue(LOGIN, json_body=token("new"))
+    await client.async_get_apartment_data(APARTMENT_ID)
+    freezer.tick(600)
+    sbm.queue(DATA, status=500, json_body={"error": "Failed to retrieve data."})
+
+    data = await client.async_get_apartment_data(APARTMENT_ID)
+
+    assert len(data.thermostats) == 4
+    assert sbm.operations == [LOGIN, DATA, DATA, LOGIN, DATA]
+    assert [payload["jwt_token"] for payload in sbm.payloads(DATA)] == [
+        "revoked",
+        "revoked",
+        "new",
+    ]
+
+
+@pytest.mark.parametrize("login_works", [True, False])
+async def test_outage_with_status_500_logs_in_every_10_minutes(
+    client: SbmClient, sbm: SbmStub, freezer: FrozenDateTimeFactory, login_works: bool
+) -> None:
+    """Also when the login fails: the old token stays, and is used again."""
+    await client.async_get_apartment_data(APARTMENT_ID)
+
+    for _ in range(30):
+        freezer.tick(120)
+        # For the poll, and for its retry after a new login.
+        sbm.queue(DATA, status=500)
+        sbm.queue(DATA, status=500)
+        if not login_works:
+            sbm.queue(LOGIN, status=500)
+        with pytest.raises(SbmApiError):
+            await client.async_get_apartment_data(APARTMENT_ID)
+
+    assert sbm.operations.count(LOGIN) == 7
+
+
+@pytest.mark.parametrize("status", [429, 502, 503, 504])
+async def test_other_errors_do_not_doubt_the_token(
+    client: SbmClient, sbm: SbmStub, freezer: FrozenDateTimeFactory, status: int
+) -> None:
+    await client.async_get_apartment_data(APARTMENT_ID)
+    freezer.tick(600)
+    sbm.queue(DATA, status=status)
+
+    with pytest.raises(SbmApiError):
+        await client.async_get_apartment_data(APARTMENT_ID)
+
+    assert sbm.operations == [LOGIN, DATA, DATA]
+
+
+async def test_action_is_not_retried_after_a_status_500(
+    client: SbmClient, sbm: SbmStub, freezer: FrozenDateTimeFactory
+) -> None:
+    """SBM may have taken it."""
+    await client.async_get_apartment_data(APARTMENT_ID)
+    freezer.tick(600)
+    sbm.queue("update_thermostat_settings", status=500)
+
+    with pytest.raises(SbmApiError):
+        await client.async_set_target_temperature(LIVING_ROOM_ID, 21.5)
+
+    assert sbm.operations == [LOGIN, DATA, "update_thermostat_settings"]
+
+
 async def test_error_message_shortens_the_answer(
     client: SbmClient, sbm: SbmStub
 ) -> None:

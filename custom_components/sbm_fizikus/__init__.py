@@ -62,17 +62,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: SbmFizikusConfigEntry) -
         manufacturer=MANUFACTURER,
         model=APARTMENT_MODEL,
         name=APARTMENT_DEVICE_NAME,
-        sw_version=coordinator.data.firmware_version,
     )
 
-    shown_firmware_version = coordinator.data.firmware_version
+    shown_firmware_version: str | None = None
 
     @callback
     def async_update_firmware_version() -> None:
         """Show a new firmware of the device at once, without a reload.
 
-        A poll without a firmware version keeps the known one, so a value missing
-        from one answer does not clear it.
+        An answer without a firmware version keeps the known one, at a poll and while
+        the entry is set up, so a value missing from one answer does not clear it.
         """
         nonlocal shown_firmware_version
         firmware_version = coordinator.data.firmware_version
@@ -83,6 +82,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SbmFizikusConfigEntry) -
             apartment_device.id, sw_version=firmware_version
         )
 
+    async_update_firmware_version()
     entry.async_on_unload(coordinator.async_add_listener(async_update_firmware_version))
 
     @callback

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: when SBM is slow to answer whether the system is switched off for the whole building, a change and its new value wait for that check 5 seconds at most, not up to 30 seconds per request.
+- Fixed: when SBM stops accepting the login token before it expires, the integration logs in again. SBM answers such a token with status 500, which the integration took for an outage, so the entities could stay unavailable for up to a day.
+- Fixed: when the answer to a change is lost, for example in a timeout, the state is fetched at once. SBM may have taken the change, but until now the old value could stay for 2 minutes.
+- Fixed: a firmware version that SBM does not report at a restart or reload no longer clears the known one.
+- Fixed: the check for a system switched off for the whole building runs every 10 minutes; it often slipped to 12.
+- Fixed: with both outdoor sensors enabled, the outdoor weather is fetched once at startup, not twice.
+
 ## 1.0.1b1 (2026-12-22)
 
 - Fixed: when changes follow each other quickly, for example two target temperatures or the System switch off and on, every new value shows at once. Until now the second one could take up to 10 seconds, or 2 minutes when SBM was slow, and toggling the switch meanwhile could send the wrong command.
