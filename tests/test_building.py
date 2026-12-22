@@ -1,7 +1,9 @@
 """Tests of the system switched off for the whole building."""
 
+import asyncio
 from datetime import timedelta
 import logging
+from unittest.mock import patch
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
@@ -217,6 +219,76 @@ async def test_actions_do_not_repeat_a_failed_building_check(
 
     assert sbm.operations.count(BUILDINGS) == 2
     assert sbm.operations.count(BUILDING) == 1
+
+
+async def test_check_tolerates_a_faster_poll(
+    hass: HomeAssistant,
+    sbm: SbmStub,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The check does not slip to the next poll when it comes a bit early."""
+    await setup_integration(hass, config_entry)
+    coordinator = config_entry.runtime_data.coordinator
+
+    freezer.tick(timedelta(minutes=9, seconds=45))
+    await coordinator.async_refresh()
+
+    assert sbm.operations.count(BUILDING) == 1
+
+    freezer.tick(timedelta(seconds=14))
+    await coordinator.async_refresh()
+
+    assert sbm.operations.count(BUILDING) == 2
+
+
+@pytest.mark.parametrize("building_known", [True, False])
+async def test_action_does_not_wait_for_a_slow_building_check(
+    hass: HomeAssistant,
+    sbm: SbmStub,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    building_known: bool,
+) -> None:
+    """The new state shows after the time limit, and the building stays known."""
+    if not building_known:
+        sbm.queue(BUILDINGS, exc=TimeoutError())
+    await setup_integration(hass, config_entry)
+    client = config_entry.runtime_data.coordinator.client
+    freezer.tick(timedelta(minutes=10))
+    sbm.apartment_data["thermostats"][0]["temperatureSetpointCommandDegC"] = 21
+
+    async def never_answer(building_id: int) -> bool:
+        await asyncio.Event().wait()
+        raise AssertionError
+
+    with patch.object(client, "async_get_building_off", never_answer):
+        action = hass.async_create_task(
+            hass.services.async_call(
+                "climate",
+                "set_temperature",
+                {"entity_id": LIVING_ROOM, "temperature": 21},
+                blocking=True,
+            )
+        )
+        for seconds, done in ((4, False), (2, True)):
+            for _ in range(50):
+                await asyncio.sleep(0)
+            freezer.tick(timedelta(seconds=seconds))
+            async_fire_time_changed(hass)
+            for _ in range(50):
+                await asyncio.sleep(0)
+            assert action.done() is done
+        await action
+
+    assert hass.states.get(LIVING_ROOM).attributes["temperature"] == 21
+
+    # The next poll asks again, without another lookup of the building.
+    sbm.queue(BUILDING, json_body=BUILDING_OFF)
+    await wait(hass, freezer, 2)
+
+    assert hass.states.get(LIVING_ROOM).state == "off"
+    assert sbm.operations.count(APARTMENTS) == 1
 
 
 async def test_refused_login_while_checking_the_building(

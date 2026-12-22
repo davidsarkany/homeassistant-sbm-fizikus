@@ -303,22 +303,9 @@ class SbmFizikusOutdoorSensor(
 
     @override
     async def async_added_to_hass(self) -> None:
-        """Fetch the outdoor weather when the first outdoor sensor is added.
-
-        The coordinator starts polling with its first listener, but only after the
-        update interval. The fetch runs in the background, so a slow SBM does not
-        hold up the setup of the entry; a second sensor added meanwhile finds the
-        fetch running and does not start another one. When this fetch fails, the
-        next poll tries again.
-        """
+        """Fetch the outdoor weather when the first outdoor sensor is added."""
         await super().async_added_to_hass()
-        coordinator = self.coordinator
-        if coordinator.data is None and coordinator.last_update_success:
-            coordinator.config_entry.async_create_background_task(
-                self.hass,
-                coordinator.async_request_refresh(),
-                f"{DOMAIN} first outdoor refresh",
-            )
+        self.coordinator.async_start_first_refresh()
 
     @property
     @override

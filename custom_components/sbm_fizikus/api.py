@@ -33,6 +33,8 @@ _REQUEST_PATH: Final = "/frontend"
 _REQUEST_HEADERS: Final = {"Content-Type": "application/json; charset=utf-8"}
 _REQUEST_TIMEOUT: Final = aiohttp.ClientTimeout(total=30)
 _TOKEN_REFRESH_MARGIN: Final = timedelta(seconds=30)
+# The least time between logins that only a status 500 of a poll is the reason for.
+_DOUBTED_TOKEN_INTERVAL: Final = timedelta(minutes=10)
 _MAX_ERROR_BODY_LENGTH: Final = 300
 _REDACTED: Final = "<redacted>"
 _SECRET_PAYLOAD_KEYS: Final = frozenset({"jwt_token", "pwhash", "username_or_email"})
@@ -175,7 +177,11 @@ class SbmClient:
 
     Before a call the client logs in when the token expires within 30 seconds. When
     SBM rejects the token of a call (401 or 403), it logs in once more and retries
-    the call once.
+    the call once. SBM answers a made-up token with status 500 and an error that does
+    not name the token (live capture, 2026-12-22), so a poll of the apartment does
+    the same after a status 500, but only 10 minutes after the last login: the cause
+    can as well be a failure of SBM. An action is not retried then, as SBM may have
+    taken it.
     """
 
     def __init__(
@@ -194,6 +200,8 @@ class SbmClient:
         self._login_lock = asyncio.Lock()
         self._token: str | None = None
         self._token_expiration = datetime.min.replace(tzinfo=UTC)
+        # When the last login started, successful or not, on the monotonic clock.
+        self._last_login = -math.inf
 
     async def async_get_all_apartments(self) -> list[SbmApartment]:
         """Return the apartments of the account, from all of its buildings."""
@@ -218,7 +226,8 @@ class SbmClient:
     async def async_get_apartment_data(self, apartment_id: int) -> SbmApartmentData:
         """Return the state of an apartment and its thermostats."""
         return await self._async_call(
-            lambda token: self._async_get_apartment_data(apartment_id, token)
+            lambda token: self._async_get_apartment_data(apartment_id, token),
+            doubt_token=True,
         )
 
     async def async_set_target_temperature(
@@ -250,26 +259,34 @@ class SbmClient:
             )
         )
 
-    async def _async_call[T](self, operation: Callable[[str], Awaitable[T]]) -> T:
+    async def _async_call[T](
+        self, operation: Callable[[str], Awaitable[T]], *, doubt_token: bool = False
+    ) -> T:
         """Run an operation, and log why it failed.
 
         The coordinators log a failing poll only once, and the config flow shows only
         the kind of the error, so this is where the debug log gets every cause.
         """
         try:
-            return await self._async_call_with_token(operation)
+            return await self._async_call_with_token(operation, doubt_token=doubt_token)
         except SbmError as err:
             _LOGGER.debug("SBM call failed: %s", err)
             raise
 
     async def _async_call_with_token[T](
-        self, operation: Callable[[str], Awaitable[T]]
+        self, operation: Callable[[str], Awaitable[T]], *, doubt_token: bool
     ) -> T:
-        """Run an operation with a token, and once more after a rejected token."""
+        """Run an operation with a token, and once more after a rejected token.
+
+        With `doubt_token`, a status 500 may mean a rejected token too.
+        """
         token = await self._async_get_token()
         try:
             return await operation(token)
         except SbmApiError as err:
+            if doubt_token and self._may_be_rejected_token(err):
+                _LOGGER.debug("SBM may have rejected the token, logging in again")
+                return await operation(await self._async_get_token(doubted=token))
             if not err.is_authentication_failure:
                 raise
             _LOGGER.debug("SBM rejected the token (%s), logging in again", err.status)
@@ -278,12 +295,25 @@ class SbmClient:
                 self._token = None
             return await operation(await self._async_get_token())
 
-    async def _async_get_token(self) -> str:
-        """Return the cached token, after logging in when it is about to expire."""
+    def _may_be_rejected_token(self, err: SbmApiError) -> bool:
+        """Return whether a new login is worth a try after an error of a poll."""
+        return (
+            err.status == HTTPStatus.INTERNAL_SERVER_ERROR
+            and time.monotonic() - self._last_login
+            >= _DOUBTED_TOKEN_INTERVAL.total_seconds()
+        )
+
+    async def _async_get_token(self, *, doubted: str | None = None) -> str:
+        """Return the cached token, after logging in when it is about to expire.
+
+        Also after logging in when it is the doubted one. That token stays when the
+        login fails, so an outage of SBM does not make every call log in.
+        """
         async with self._login_lock:
             token = self._token
             if (
                 token is None
+                or token == doubted
                 or self._token_expiration <= datetime.now(UTC) + _TOKEN_REFRESH_MARGIN
             ):
                 token, self._token_expiration = await self._async_login()
@@ -292,6 +322,7 @@ class SbmClient:
 
     async def _async_login(self) -> tuple[str, datetime]:
         """Log in and return the token and when it expires."""
+        self._last_login = time.monotonic()
         payload = {"username_or_email": self._username, "pwhash": self._pwhash}
         try:
             response = await self._async_request("get_jw_token", payload)

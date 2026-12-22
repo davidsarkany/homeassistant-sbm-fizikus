@@ -89,6 +89,12 @@ async def test_new_firmware_is_shown_without_reload(
 
     assert firmware_version() == "1.2.12"
 
+    # Also while the entry is set up.
+    await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert firmware_version() == "1.2.12"
+
 
 async def test_setup_logs_why_sbm_cannot_be_reached(
     hass: HomeAssistant,

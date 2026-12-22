@@ -78,7 +78,7 @@ The **SBM Fizikus** device of the apartment has the switch of the system, and th
 
 The integration polls SBM every 2 minutes. After a new target temperature is set or the system is switched, it polls at once. SBM reports the new value as pending right away, so it shows up at once, while the thermostat or the device confirms it within 1–2 minutes. Thermostats added to the apartment later show up at the next poll, without a reload.
 
-Every 10 minutes the integration also asks whether the system is switched off for the whole building. For that, after a start or reload it looks up once which building the apartment is in. While an outdoor sensor is enabled, every poll also asks SBM for the buildings of the account, which carry the outdoor weather.
+About every 10 minutes the integration also asks whether the system is switched off for the whole building. For that, after a start or reload it looks up once which building the apartment is in. While an outdoor sensor is enabled, every poll also asks SBM for the buildings of the account, which carry the outdoor weather.
 
 ## Example
 
@@ -104,14 +104,14 @@ automation:
 - With more than one apartment, the devices of the apartments can have the same names: every apartment has an SBM Fizikus device, and rooms are often called the same. Home Assistant then adds `_2` to the entity IDs of the apartment that is set up later. Rename the devices or the entities to tell them apart.
 - Heating or cooling cannot be changed from Home Assistant. Choosing the other mode shows no error, nothing happens.
 - A scene saved while the system was switched off (in `off` mode) fails while the system is on, and does not set its target temperature either: Home Assistant itself refuses `off` then. Save the scene again while the system is on.
-- The integration sees a system switched off for the whole building within up to 10 minutes.
+- The integration sees a system switched off for the whole building within about 10 minutes, or later when SBM does not answer that question.
 - Meters, energy and volume counters, the building-level child lock and the manual cooling disable are not available. Of the water values only the first channel is: SBM reports the second channel as not connected.
 
 ## Troubleshooting
 
 - **Invalid username or password**: sign in to the SBM Fizikus app with the same username and password to check them.
 - **Entities are unavailable**: check in the SBM Fizikus app whether the system is online. The log of Home Assistant says when SBM could not be reached, and when SBM reports the thermostats as disconnected, and also when these problems end.
-- **Diagnostics**: on the page of the integration, the menu of the entry has **Download diagnostics**. It contains the latest answer of SBM, with the username and the password hash removed. Add it to bug reports.
+- **Diagnostics**: on the page of the integration, the menu of the entry has **Download diagnostics**. It contains the latest answer of SBM, with the username and the password hash removed. The names of the apartment and the rooms, the measured values and the meter readings are included. Add it to bug reports, but look through it first, as everybody can see it on GitHub.
 - **Debug logs**: enable **Debug logging** on the page of the integration, or add this to `configuration.yaml`:
 
   ```yaml

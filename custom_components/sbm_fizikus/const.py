@@ -17,6 +17,11 @@ UPDATE_INTERVAL: Final = timedelta(seconds=120)
 # for the whole building. That is set by hand and rarely changes, so it needs no
 # request at every poll.
 BUILDING_UPDATE_INTERVAL: Final = timedelta(minutes=10)
+# The fifth poll comes 10 minutes after the last check, give or take the duration of
+# the requests. Without a tolerance the check would often slip to the sixth one.
+BUILDING_UPDATE_TOLERANCE: Final = timedelta(seconds=10)
+# How long a refresh waits for that check, so it does not hold up the new state.
+BUILDING_TIMEOUT: Final = timedelta(seconds=5)
 
 CONF_APARTMENT_ID: Final = "apartment_id"
 CONF_PWHASH: Final = "pwhash"

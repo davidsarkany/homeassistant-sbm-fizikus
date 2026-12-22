@@ -430,3 +430,25 @@ async def test_scene_saved_while_the_system_was_off(
         await apply_scene(hass, "off", 20)
 
     assert sbm.payloads(SET_SETPOINT) == []
+
+
+async def test_lost_answer_shows_the_state_of_sbm(
+    hass: HomeAssistant, sbm: SbmStub, config_entry: MockConfigEntry
+) -> None:
+    """SBM may have taken a change whose answer was lost."""
+    await setup_integration(hass, config_entry)
+    sbm.apartment_data["thermostats"][0]["temperatureSetpointCommandDegC"] = 21
+    sbm.queue("update_thermostat_settings", exc=TimeoutError())
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            CLIMATE_DOMAIN,
+            SERVICE_SET_TEMPERATURE,
+            {ATTR_ENTITY_ID: LIVING_ROOM, ATTR_TEMPERATURE: 21},
+            blocking=True,
+        )
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert hass.states.get(LIVING_ROOM).attributes[ATTR_TEMPERATURE] == 21
+    # The change is not repeated.
+    assert sbm.operations.count("update_thermostat_settings") == 1

@@ -78,7 +78,7 @@ A lakás **SBM Fizikus** eszközén van a rendszer kapcsolója, és az épület 
 
 Az integráció 2 percenként kérdezi le az SBM-et. Új célhőmérséklet beállítása vagy a rendszer kapcsolása után azonnal lekérdez. Az SBM az új értéket függőként rögtön jelenti, így az azonnal megjelenik, amíg a termosztát vagy a készülék 1–2 percen belül meg nem erősíti. A lakáshoz később hozzáadott termosztátok a következő lekérdezéskor jelennek meg, újratöltés nélkül.
 
-Az integráció 10 percenként azt is lekérdezi, hogy a rendszert nem kapcsolták-e ki az egész épületre. Ehhez indítás vagy újratöltés után egyszer megnézi, melyik épületben van a lakás. Amíg egy külső szenzor engedélyezve van, minden lekérdezés a fiók épületeit is lekéri az SBM-től, mert ezek tartalmazzák a külső időjárást.
+Az integráció körülbelül 10 percenként azt is lekérdezi, hogy a rendszert nem kapcsolták-e ki az egész épületre. Ehhez indítás vagy újratöltés után egyszer megnézi, melyik épületben van a lakás. Amíg egy külső szenzor engedélyezve van, minden lekérdezés a fiók épületeit is lekéri az SBM-től, mert ezek tartalmazzák a külső időjárást.
 
 ## Példa
 
@@ -104,14 +104,14 @@ automation:
 - Több lakásnál a lakások eszközeinek ugyanaz lehet a neve: minden lakásnak van SBM Fizikus eszköze, és a helyiségeket is gyakran ugyanúgy hívják. A Home Assistant ilyenkor `_2`-t fűz a később beállított lakás entitásazonosítóihoz. Nevezd át az eszközöket vagy az entitásokat, hogy meg tudd különböztetni őket.
 - A fűtés vagy hűtés a Home Assistantból nem módosítható. A másik mód kiválasztása nem jelez hibát, egyszerűen nem történik semmi.
 - Az a jelenet, amelyet kikapcsolt rendszernél (`off` módban) mentettél, bekapcsolt rendszernél hibát jelez, és a célhőmérsékletet sem állítja be: az `off` módot ilyenkor maga a Home Assistant utasítja el. Mentsd újra a jelenetet bekapcsolt rendszernél.
-- Az egész épületre szóló kikapcsolást az integráció legfeljebb 10 perces késéssel látja.
+- Az egész épületre szóló kikapcsolást az integráció körülbelül 10 perces késéssel látja, ha pedig az SBM erre a kérdésre nem válaszol, később.
 - A mérők, az energia- és térfogatszámlálók, az épületszintű gyerekzár és a hűtés kézi tiltása nem érhető el. A vízértékek közül csak az első csatornáé: a második csatornát az SBM nem bekötöttnek jelenti.
 
 ## Hibaelhárítás
 
 - **Hibás felhasználónév vagy jelszó**: ellenőrzésként jelentkezz be ugyanazzal a felhasználónévvel és jelszóval az SBM Fizikus alkalmazásba.
 - **Az entitások nem elérhetők**: nézd meg az SBM Fizikus alkalmazásban, hogy a rendszer online-e. A Home Assistant naplója jelzi, ha az SBM nem volt elérhető, és ha az SBM a termosztátokat leválasztottnak jelenti, valamint azt is, amikor ezek a problémák megszűnnek.
-- **Diagnosztika**: az integráció oldalán a bejegyzés menüjében van a **Diagnosztika letöltése**. Az SBM legutóbbi válaszát tartalmazza, a felhasználónév és a jelszó hash-e nélkül. Csatold a hibajelentésekhez.
+- **Diagnosztika**: az integráció oldalán a bejegyzés menüjében van a **Diagnosztika letöltése**. Az SBM legutóbbi válaszát tartalmazza, a felhasználónév és a jelszó hash-e nélkül. A lakás és a helyiségek neve, a mért értékek és a mérőállások viszont benne vannak. Csatold a hibajelentésekhez, de előtte nézd át, mert a GitHubon bárki láthatja.
 - **Hibakeresési naplók**: kapcsold be a **Hibakeresési naplózás engedélyezése** opciót az integráció oldalán, vagy add hozzá ezt a `configuration.yaml` fájlhoz:
 
   ```yaml

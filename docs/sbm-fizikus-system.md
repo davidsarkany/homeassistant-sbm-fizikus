@@ -50,7 +50,8 @@ SBM's own failures may come with status 500 too, so only these errors mean wrong
 
 - **Roles**: when `rights` lists more than one role and no `login_level` was sent, the app lets the user pick one and logs in again with it. Seen values: `ap_owner` (the owner of an apartment, in the user's token), `ap_resident` (a sub-user added by the owner).
 - **The token** is a JWT. Its claims: `username`, `account_id`, `exp`, `type` (`access`), `login_level`.
-- **`expiration`** is in UTC. In a live login on 2026-11-07 it was `2026-11-08 14:57:00.641435+00:00`, with an offset, and to the second the same as the token's `exp` claim: the token is valid for 24 hours, the refresh token (`refresh_token_expiration`) for 5 days. An earlier capture showed it without an offset (`2026-11-05 17:02:55.123456`). The app parses it with `Date.parse` after replacing the space with `T`; JavaScript reads a value without an offset as local time. The integration reads a value without an offset as UTC, and a rejected token leads to a new login anyway.
+- **`expiration`** is in UTC. In a live login on 2026-11-07 it was `2026-11-08 14:57:00.641435+00:00`, with an offset, and to the second the same as the token's `exp` claim: the token is valid for 24 hours, the refresh token (`refresh_token_expiration`) for 5 days. An earlier capture showed it without an offset (`2026-11-05 17:02:55.123456`). The app parses it with `Date.parse` after replacing the space with `T`; JavaScript reads a value without an offset as local time. The integration reads a value without an offset as UTC.
+- **A rejected token**: a well-formed but made-up token, sent once with `get_building_access_rights` on 2026-12-22, got HTTP 500 with `{"error": "Failed to retrieve building access rights."}`, not a 401 or 403. The error does not name the token. An expired token was not tried.
 
 ### `refresh_jw_token`
 
