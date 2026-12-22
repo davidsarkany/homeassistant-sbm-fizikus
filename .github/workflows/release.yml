@@ -3,8 +3,8 @@ name: Release
 # Publishes the GitHub release of a pushed version tag, with the section of the tag
 # in CHANGELOG.md as its notes. The tag must be the version of the manifest; the
 # tests check that the other places that name the version agree with it. The lint,
-# the type check and the tests run on the commit of the tag first, and a failure
-# publishes nothing, so a tag on a commit that does not pass has no release.
+# the type check, the tests and hassfest run on the commit of the tag first, and a
+# failure publishes nothing, so a tag on a commit that does not pass has no release.
 # A beta tag, for example 1.0.1b1, publishes a pre-release, which HACS offers only to
 # the users who turned on the pre-releases of the integration.
 
@@ -22,9 +22,16 @@ jobs:
     name: Tests
     uses: ./.github/workflows/tests.yml
 
+  hassfest:
+    name: hassfest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: home-assistant/actions/hassfest@master
+
   release:
     name: Release
-    needs: tests
+    needs: [tests, hassfest]
     runs-on: ubuntu-latest
     permissions:
       # To create the release.
