@@ -1,6 +1,6 @@
 # SBM Fizikus Home Assistant integration: design
 
-This document describes how the integration works and why: the SBM API it uses, the behaviour of its entities, and the decisions behind them, with the alternatives that were not chosen. It describes version 1.0.0.
+This document describes how the integration works and why: the SBM API it uses, the behaviour of its entities, and the decisions behind them, with the alternatives that were not chosen. It describes version 1.0.1b1.
 
 The reference implementation of the SBM API is the [sbm-fizikus-to-mqtt](https://github.com/davidsarkany/sbm-fizikus-to-mqtt) bridge. Paths starting with `src/` refer to that repository.
 
@@ -234,7 +234,7 @@ Because the device and entity names match, Home Assistant gives the new entities
 - Coverage is 100 % for lines and branches, and CI enforces it. The quality scale has no tiers for custom integrations, but its rules up to Silver, and the Gold rules named here, are the target.
 - The tests need the Python version of the Home Assistant release they run against, pinned in `.python-version`; `uv` manages the environment. Home Assistant does not run on Windows, so the README runs the tests in Docker or WSL there.
 - CI runs `ruff`, `mypy` (strict, on the integration only: the tests read states and private values without the checks strict typing asks for), `hassfest` and the HACS validation action, and the tests twice: with the Home Assistant release of `uv.lock`, and with the minimum release in `hacs.json`, so code that needs a newer release fails before it reaches users. Dependabot opens one grouped pull request a month for the Python dependencies, which moves the tests to the newest release, and one for the GitHub Actions. A weekly workflow runs the tests against the newest release, beta included, to notice deprecations before the stable release; GitHub notifies only about its failures.
-- A pushed version tag publishes the GitHub release with the section of the tag in `CHANGELOG.md` as its notes (`release.yml`). The tag must be the version of the manifest. The workflow first runs the lint, the type check and the tests (`tests.yml`, as a reusable workflow) on the commit of the tag, and publishes nothing when one fails. A release that already exists, for example one made by hand, stays as it is.
+- A pushed version tag publishes the GitHub release with the section of the tag in `CHANGELOG.md` as its notes (`release.yml`). The tag must be the version of the manifest. The workflow first runs the lint, the type check and the tests (`tests.yml`, as a reusable workflow) on the commit of the tag, and publishes nothing when one fails. A beta tag, for example `1.0.1b1`, publishes a pre-release, which HACS offers only to the users who turned on the pre-releases of the integration. A release that already exists, for example one made by hand, stays as it is.
 
 ## Repository
 

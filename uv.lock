@@ -1284,7 +1284,7 @@ wheels = [
 
 [[package]]
 name = "homeassistant-sbm-fizikus"
-version = "1.0.0"
+version = "1.0.1b1"
 source = { virtual = "." }
 
 [package.dev-dependencies]

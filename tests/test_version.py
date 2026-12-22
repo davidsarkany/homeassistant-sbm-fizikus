@@ -7,12 +7,14 @@ import tomllib
 
 ROOT = Path(__file__).parent.parent
 MANIFEST = ROOT / "custom_components" / "sbm_fizikus" / "manifest.json"
+# A release, for example 1.0.1, or a beta of it, 1.0.1b1.
+VERSION = r"\d+\.\d+\.\d+(?:b\d+)?"
 
 
 def manifest_version() -> str:
     """Return the version of the manifest, which the release tag must equal."""
     version = json.loads(MANIFEST.read_text(encoding="utf-8"))["version"]
-    assert re.fullmatch(r"\d+\.\d+\.\d+", version)
+    assert re.fullmatch(VERSION, version)
     return version
 
 
@@ -51,6 +53,6 @@ def test_changelog_version() -> None:
 def test_design_document_version() -> None:
     design = (ROOT / "docs" / "design.md").read_text(encoding="utf-8")
 
-    assert re.findall(r"It describes version (\d+\.\d+\.\d+)\.", design) == [
+    assert re.findall(rf"It describes version ({VERSION})\.", design) == [
         manifest_version()
     ]
