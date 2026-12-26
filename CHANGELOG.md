@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.1b2 (2026-12-22)
+## 1.0.1 (2026-12-26)
 
 - Fixed: when SBM is slow to answer whether the system is switched off for the whole building, a change and its new value wait for that check 5 seconds at most, not up to 30 seconds per request.
 - Fixed: when SBM stops accepting the login token before it expires, the integration logs in again. SBM answers such a token with status 500, which the integration took for an outage, so the entities could stay unavailable for up to a day.
@@ -11,9 +11,6 @@
 - Fixed: a broken, far too large number from SBM shows as unknown, and no longer makes every thermostat unavailable. A humidity outside 0–100 %, for example -1 %, shows as unknown too.
 - The diagnostics show the last error, and when SBM last answered whether the system is switched off for the whole building.
 - When SBM answers the login with an error that the integration does not know, for example for a locked account, the message says so instead of looking like any other outage. The text of SBM stays out of the log.
-
-## 1.0.1b1 (2026-12-22)
-
 - Fixed: when changes follow each other quickly, for example two target temperatures or the System switch off and on, every new value shows at once. Until now the second one could take up to 10 seconds, or 2 minutes when SBM was slow, and toggling the switch meanwhile could send the wrong command.
 - Fixed: when SBM does not answer whether the system is switched off for the whole building, changes no longer wait for that check every time; it is tried again a minute later at the earliest.
 
